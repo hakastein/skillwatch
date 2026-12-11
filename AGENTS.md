@@ -2,6 +2,8 @@
 
 - Start with `README.md`. skillwatch is a bb plugin: `server.ts` wires `src/`, `app.tsx` and `ui/` are the page,
   `hook/guard.mjs` is the PreToolUse hook the providers run.
+- The page keeps the UX of the original skillwatch window (feed of inline change cards, day timeline, skill sidebar);
+  change it only when the owner asks.
 - The page edits nothing except the user's ratings. Memory, skills and `rules.md` change through agents and the curator.
 - Publisher skills (`~/.agents/skills`) are never edited; they are updated with their installer when the user asks.
 - `hook/guard.mjs` has no dependencies and lets the tool call through on any failure; the feed then reviews the write

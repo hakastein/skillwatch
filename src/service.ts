@@ -67,7 +67,7 @@ const BULK_SKILLS = 5;
 export class Skillwatch {
   readonly memory: MemoryStore;
   readonly slots = new Slots(3);
-  private skills: SkillDir[] = [];
+  skills: SkillDir[] = [];
   private roots = { skills: [] as string[], publisher: [] as string[], home: os.homedir() };
 
   readonly bb: BbPluginApi;
@@ -219,7 +219,7 @@ export class Skillwatch {
         : `## New skill directory ${file}`,
     ];
     if (after !== null) {
-      parts.push(`### Diff of ${rel}\n\`\`\`diff\n${cut(await unifiedDiff(before ?? "", after, rel)) || "(text unchanged)"}\n\`\`\``);
+      parts.push(`### Diff of ${rel}\n\`\`\`diff\n${cut(unifiedDiff(before ?? "", after, rel)) || "(text unchanged)"}\n\`\`\``);
       if (after) parts.push(`### ${rel} in full after the write\n\`\`\`\`\n${cut(after)}\n\`\`\`\``);
     } else {
       parts.push(
@@ -252,7 +252,7 @@ export class Skillwatch {
     const parts = [
       `Skill file ${event.action}: ${event.title} › ${rel} (${event.target})`,
       skill ? `Description: ${skillDescription(skillMarkdown(skill.dir))}` : "",
-      `### Diff\n\`\`\`diff\n${cut(await unifiedDiff(event.before ?? "", event.after ?? "", rel)) || "(binary or unchanged)"}\n\`\`\``,
+      `### Diff\n\`\`\`diff\n${cut(unifiedDiff(event.before ?? "", event.after ?? "", rel)) || "(binary or unchanged)"}\n\`\`\``,
     ];
     if (event.after) parts.push(`### ${rel} in full after the write\n\`\`\`\`\n${cut(event.after)}\n\`\`\`\``);
     return parts.filter(Boolean).join("\n\n");

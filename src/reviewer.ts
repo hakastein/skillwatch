@@ -1,8 +1,6 @@
 import { createHash } from "node:crypto";
-import { execFile } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import os from "node:os";
-import path from "node:path";
+import { readFileSync } from "node:fs";
+import { createTwoFilesPatch } from "diff";
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
 import type { Db } from "./db.ts";
 import { setThreadRole } from "./db.ts";
@@ -60,23 +58,11 @@ export function versionId(db: Db, config: ReviewerConfig): number {
   return (db.prepare(`SELECT id FROM versions WHERE sha = ?`).get(sha) as { id: number }).id;
 }
 
-export function unifiedDiff(before: string, after: string, file: string): Promise<string> {
-  const dir = mkdtempSync(path.join(os.tmpdir(), "skillwatch-"));
-  const a = path.join(dir, "a");
-  const b = path.join(dir, "b");
-  writeFileSync(a, before);
-  writeFileSync(b, after);
-  return new Promise((resolve) => {
-    execFile(
-      "diff",
-      ["-u", "--label", `a/${file}`, "--label", `b/${file}`, a, b],
-      { maxBuffer: 16 * 1024 * 1024 },
-      (_error, stdout) => {
-        rmSync(dir, { recursive: true, force: true });
-        resolve(stdout);
-      },
-    );
-  });
+export function unifiedDiff(before: string, after: string, file: string): string {
+  return createTwoFilesPatch(`a/${file}`, `b/${file}`, before, after, "", "", { context: 3 })
+    .split("\n")
+    .slice(2)
+    .join("\n");
 }
 
 export function buildPrompt(args: {
