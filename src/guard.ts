@@ -106,8 +106,9 @@ export function patchPaths(patch: string, cwd: string | null): string[] {
 
 const MEMORY_WRITE = /\bbb\s+memory\s+(add|update|forget)\b/g;
 const SKILL_WRITE = /\bbb\s+skill\s+(update|delete|remove|install)\b/g;
+const REDIRECT = /(?:^|[^<>&0-9])>>?\s*(?!&)([^\s;|&<>()'"`]+)/g;
 const SHELL_WRITE =
-  /(>|\btee\b|\bsed\s+(-[a-zA-Z]*\s+)*-[a-zA-Z]*i|\bperl\s+-[a-zA-Z]*i|\b(cp|mv|rm|ln|install|rsync|unzip|tar|truncate|touch|mkdir|rmdir)\b|\bgit\s+(checkout|restore|apply|am|reset|stash|clean|pull|merge|rebase)\b|\b(python3?|node|ruby|perl)\b)/;
+  /(\btee\b|\bsed\s+(-[a-zA-Z]*\s+)*-[a-zA-Z]*i|\bperl\s+-[a-zA-Z]*i|\b(cp|mv|rm|ln|install|rsync|unzip|tar|truncate|touch|mkdir|rmdir)\b|\bgit\s+(checkout|restore|apply|am|reset|stash|clean|pull|merge|rebase)\b|\b(python3?|node|ruby|perl)\b)/;
 
 export function classify(call: ToolCall, roots: Roots): Write {
   const write: Write = {
@@ -135,9 +136,11 @@ export function classify(call: ToolCall, roots: Roots): Write {
           (m) => m[1]!,
         ),
       };
-    candidates = SHELL_WRITE.test(command)
-      ? commandPaths(command, call.cwd, roots.home)
-      : [];
+    const expanded = expandHome(command, roots.home);
+    candidates = [
+      ...[...expanded.matchAll(REDIRECT)].map((m) => resolve(m[1]!, call.cwd)),
+      ...(SHELL_WRITE.test(command) ? commandPaths(command, call.cwd, roots.home) : []),
+    ];
   }
   for (const file of candidates) {
     if (under(file, roots.publisher)) write.publisherPaths.push(file);
@@ -159,9 +162,7 @@ export function commandPaths(
   cwd: string | null,
   home: string,
 ): string[] {
-  const expanded = command
-    .replace(/\$\{HOME\}|\$HOME/g, home)
-    .replace(/(^|[\s'"=:(])~(?=\/)/g, `$1${home}`);
+  const expanded = expandHome(command, home);
   const out: string[] = [];
   for (const match of expanded.matchAll(/(?:^|[\s'"=:(<>])(\/[^\s'"`;|&()<>]+)/g))
     out.push(path.normalize(match[1]!));
@@ -173,4 +174,8 @@ export function commandPaths(
       if (!rel.startsWith("/")) out.push(path.resolve(cwd, rel));
     }
   return out;
+}
+
+function expandHome(command: string, home: string): string {
+  return command.replace(/\$\{HOME\}|\$HOME/g, home).replace(/(^|[\s'"=:(>])~(?=\/)/g, `$1${home}`);
 }

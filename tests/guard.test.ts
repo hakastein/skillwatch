@@ -30,6 +30,9 @@ test("memory update and forget collect ids, even behind env assignments", () => 
 
 test("reading memory and skills is not a write", () => {
   for (const command of [
+    "ls ~/.bb/skills/ 2>&1 | head -40",
+    "cat ~/.bb/skills/git/SKILL.md 2>/dev/null >&2",
+    "grep -rn foo ~/.bb/skills > /tmp/out.txt",
     "bb memory search deploy --scope all --json",
     "cat ~/.bb/skills/git/SKILL.md",
     "grep -rn foo /home/u/.bb/skills",
@@ -59,6 +62,7 @@ test("shell writes into skills with ~ and $HOME", () => {
   for (const command of [
     "cat > ~/.bb/skills/git/SKILL.md <<'EOF'\nx\nEOF",
     "sed -i 's/a/b/' $HOME/.bb/skills/git/SKILL.md",
+    "echo x >> ~/.bb/skills/git/SKILL.md 2>&1",
     "python3 - <<'EOF'\nopen('/home/u/.bb/skills/git/SKILL.md','w').write('x')\nEOF",
   ])
     assert.deepEqual(classify(claude("Bash", { command }), roots).skillPaths, ["/home/u/.bb/skills/git/SKILL.md"], command);

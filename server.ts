@@ -9,7 +9,7 @@ import { openDb } from "./src/db.ts";
 import type { Calibration, Draft, Feed, FileDiff, Memory, Rules, SkillDetail, Tree } from "./src/api-types.ts";
 import { Views } from "./src/views.ts";
 import { install, installGuardScript, status as hookStatus } from "./src/hooks.ts";
-import { versionId } from "./src/reviewer.ts";
+import { sleep, versionId } from "./src/reviewer.ts";
 import { type Config, Skillwatch } from "./src/service.ts";
 import { expandHome } from "./src/skills.ts";
 
@@ -216,21 +216,16 @@ export default async function plugin(bb: BbPluginApi) {
     },
   });
 
-  const sleep = (ms: number, signal: AbortSignal) =>
-    new Promise<void>((resolve) => {
-      const timer = setTimeout(resolve, ms);
-      signal.addEventListener("abort", () => {
-        clearTimeout(timer);
-        resolve();
-      }, { once: true });
-    });
   const loop = (name: string, everyMs: number, work: (signal: AbortSignal) => Promise<boolean | void>) =>
     bb.background.service(name, {
       async start(signal) {
         while (!signal.aborted) {
           let busy: boolean | void = false;
           try {
-            busy = await work(signal);
+            busy = await Promise.race([
+              work(signal),
+              new Promise<boolean>((resolve) => signal.addEventListener("abort", () => resolve(false), { once: true })),
+            ]);
           } catch (error) {
             bb.log.warn(`${name}: ${error instanceof Error ? error.message : error}`);
           }

@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { setTimeout as delay } from "node:timers/promises";
 import { createTwoFilesPatch } from "diff";
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
 import type { Db } from "./db.ts";
@@ -127,14 +128,8 @@ export function parseVerdict(text: string): Verdict {
   throw new ReviewError(`the reviewer returned no verdict: ${text.slice(-400)}`);
 }
 
-const sleep = (ms: number, signal?: AbortSignal) =>
-  new Promise<void>((resolve) => {
-    const timer = setTimeout(resolve, ms);
-    signal?.addEventListener("abort", () => {
-      clearTimeout(timer);
-      resolve();
-    });
-  });
+export const sleep = (ms: number, signal?: AbortSignal) =>
+  delay(ms, undefined, { signal }).catch(() => undefined);
 
 export class Slots {
   private busy = 0;
@@ -143,8 +138,20 @@ export class Slots {
   constructor(size: number) {
     this.size = size;
   }
-  async run<T>(work: () => Promise<T>): Promise<T> {
-    if (this.busy >= this.size) await new Promise<void>((resolve) => this.queue.push(resolve));
+  async run<T>(work: () => Promise<T>, signal?: AbortSignal): Promise<T> {
+    if (this.busy >= this.size)
+      await new Promise<void>((resolve, reject) => {
+        const wake = () => {
+          signal?.removeEventListener("abort", abort);
+          resolve();
+        };
+        const abort = () => {
+          this.queue = this.queue.filter((w) => w !== wake);
+          reject(new ReviewError("aborted while waiting for a reviewer slot"));
+        };
+        signal?.addEventListener("abort", abort, { once: true });
+        this.queue.push(wake);
+      });
     this.busy++;
     try {
       return await work();
@@ -199,7 +206,11 @@ export async function runAgent(
     }
     throw new ReviewError(`the ${args.role} did not finish within ${args.timeoutSec} s`);
   } finally {
-    await bb.sdk.threads.stop({ threadId: thread.id }).catch(() => undefined);
-    await bb.sdk.threads.archive({ threadId: thread.id }).catch(() => undefined);
+    const cleanup = bb.sdk.threads
+      .stop({ threadId: thread.id })
+      .catch(() => undefined)
+      .then(() => bb.sdk.threads.archive({ threadId: thread.id }))
+      .catch(() => undefined);
+    if (!args.signal?.aborted) await cleanup;
   }
 }
