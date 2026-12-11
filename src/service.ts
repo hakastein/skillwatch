@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
@@ -158,6 +158,7 @@ export class Skillwatch {
         timeoutSec: config.timeoutSec,
         signal,
       }),
+      signal,
     );
     const verdict = parseVerdict(result.output);
     this.db
@@ -213,6 +214,8 @@ export class Skillwatch {
   private async describeFile(file: string, call: ToolCall): Promise<string> {
     const skill = this.skillFor(file);
     const rel = skill ? path.relative(skill.dir, file) : file;
+    if (existsSync(file) && statSync(file).isDirectory())
+      return `## Directory ${file}${skill ? ` (skill ${skill.name})` : ""}\nEntries: ${readdirSync(file).join(", ") || "(empty)"}`;
     const before = existsSync(file) ? readFileSync(file, "utf8") : null;
     const after = afterWrite(call, file, before);
     const parts = [
