@@ -1,12 +1,17 @@
 # Working on skillwatch
 
-- Start with `README.md`. The service only reads Hermes data; its own state is `data/skillwatch.db`.
-- The window does not edit skills, memory or `rules.md`; those changes go through an agent in chat. The only writes from
-  the window are the user's ratings, stored in the service's own database.
+- Start with `README.md`. skillwatch is a bb plugin: `server.ts` wires `src/`, `app.tsx` and `ui/` are the page,
+  `hook/guard.mjs` is the PreToolUse hook the providers run.
+- The page keeps the UX of the original skillwatch window (feed of inline change cards, day timeline, skill sidebar);
+  change it only when the owner asks.
+- The page writes only calibration ratings, pending review comments and the threads started from them. Memory, skills and `rules.md` change through agents and the curator.
 - Publisher skills (`~/.agents/skills`) are never edited; they are updated with their installer when the user asks.
-- `hook/skillwatch-guard.py` uses the standard library only and must run under any Python 3.12+, including WSL's
-  `/usr/bin/python3`. Run `tests/test_guard.py` after changing it.
-- Only the reviewer agent judges the text of a write, by `rules.md`; do not add text checks in code.
-- Changing what the reviewer receives (`skillwatch/reviewer.py`) means bumping `CONTEXT_REV`: it is a new version for
+- `hook/guard.mjs` has no dependencies and lets the tool call through on any failure; the feed then reviews the write
+  after the fact.
+- Only the reviewer agent judges the text of a write, by `rules.md`; code only decides which tool calls are writes
+  (`src/guard.ts`, covered by `tests/guard.test.ts`).
+- Changing what the reviewer receives means bumping `CONTEXT_REV` in `src/reviewer.ts`: it is a new version for
   calibration.
-- `data/` holds summaries of private sessions and is never committed. Every tag gets a section in `CHANGELOG.md`.
+- Source files import each other with the `.ts` extension, and classes declare fields explicitly: `npm test` runs them
+  through Node's type stripping.
+- Every tag gets a section in `CHANGELOG.md`.
