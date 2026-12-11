@@ -6,6 +6,7 @@ skillwatch is a bb plugin now; Hermes support is gone.
 
 - Feed page in bb's sidebar: every bb memory and skill write across projects and providers, with diffs, reviewer notes,
   thread links, skill and memory history, and a badge for new events.
+- Start thread from selected diff lines or a whole change; the feed no longer asks for fine/junk ratings.
 - Reviewer runs as a hidden one-shot bb thread; PreToolUse hooks for Claude Code, Codex and Antigravity send it every
   memory and skill write, and `bb skillwatch hooks install` sets them up.
 - Writes that bypassed the hook are reviewed after the fact; rejected ones are rolled back and the writing thread is

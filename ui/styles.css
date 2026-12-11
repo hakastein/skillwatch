@@ -173,3 +173,24 @@
 .sw .vt th{color:var(--sw-text3);font-weight:500;font-size:12px}
 .sw .vt tr.cur td{font-weight:600}
 .sw .vt td.bad{color:var(--sw-bad)}
+.sw .df .fh-actions{margin-left:auto;display:flex;align-items:center;gap:10px}
+.sw .linkbtn{border:0;background:none;padding:0;font:inherit;font-size:12px;color:var(--sw-text3);cursor:pointer}
+.sw .linkbtn:hover{color:var(--sw-text);text-decoration:underline}
+.sw .dv{width:100%;border-collapse:collapse;table-layout:fixed;font:12.5px/1.55 ui-monospace,"Cascadia Mono","JetBrains Mono",Consolas,monospace}
+.sw .dv td{padding:0 8px;vertical-align:top}
+.sw .dv td.ln{width:46px;text-align:right;color:var(--sw-text3);cursor:pointer;user-select:none;font-variant-numeric:tabular-nums}
+.sw .dv td.ln:hover{color:var(--sw-text);background:var(--sw-hover)}
+.sw .dv td.sg{width:18px;padding:0 2px;color:var(--sw-text3);user-select:none}
+.sw .dv td.tx{white-space:pre-wrap;word-break:break-word}
+.sw .dv tr.add td.tx,.sw .dv tr.add td.sg{background:var(--sw-ok-soft)}
+.sw .dv tr.add td.sg{color:var(--sw-ok)}
+.sw .dv tr.del td.tx,.sw .dv tr.del td.sg{background:var(--sw-bad-soft)}
+.sw .dv tr.del td.sg{color:var(--sw-bad)}
+.sw .dv tr.sel td{background:var(--sw-accent-soft)}
+.sw .dv tr.sel td.ln{box-shadow:inset 3px 0 0 var(--sw-accent);color:var(--sw-text)}
+.sw .dv tr.gap td{padding:3px 16px;color:var(--sw-text3);background:var(--sw-sunken);cursor:pointer;font-family:inherit;font-size:12px}
+.sw .dv tr.gap td:hover{color:var(--sw-text)}
+.sw .dv tr.selbar td{padding:8px 16px;background:var(--sw-sunken);border-top:1px solid var(--sw-border);border-bottom:1px solid var(--sw-border);font-family:"Segoe UI Variable Text","Segoe UI",Inter,system-ui,sans-serif}
+.sw .dv tr.selbar .chip{margin-right:10px}
+.sw .dv col.c-ln{width:46px}
+.sw .dv col.c-sg{width:18px}

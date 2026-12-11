@@ -11,7 +11,6 @@ export type Skill = {
   rejected: number;
 };
 
-export type Label = { verdict: "ok" | "bad" | null; comment: string | null };
 export type Feedback = { verdict: "right" | "wrong" | null; comment: string | null };
 
 export type Calib = {
@@ -47,8 +46,8 @@ export type Event = {
   add: number;
   rem: number;
   files: string[];
+  path: string | null;
   body: string | null;
-  label: Label | null;
   calib: Calib | null;
 };
 

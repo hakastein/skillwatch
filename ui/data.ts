@@ -39,6 +39,7 @@ export function useGo() {
     href: (subPath: string) => `/plugins/${PANEL}/${PANEL}/${subPath}`,
     to: (subPath: string) => nav.toPluginPanel(PANEL, { subPath }),
     thread: (id: string) => nav.toThread(id),
+    compose: (prompt: string) => nav.toCompose({ initialPrompt: prompt, focusPrompt: true }),
   };
 }
 

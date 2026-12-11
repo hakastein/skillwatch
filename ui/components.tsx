@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
-import { experimental_Diff as BbDiff } from "@get-bb/plugin-sdk/app";
-import { createTwoFilesPatch } from "diff";
 import { marked } from "marked";
 import DOMPurify from "dompurify";
 import { type Event, type FileDiff, useApi, useGo } from "./data";
+import { DiffView, type Line, rangeLabel, wholeChange } from "./diff-view";
 
 const ICONS: Record<string, string> = {
   search: '<circle cx="7" cy="7" r="4.5"/><path d="m13.5 13.5-3.2-3.2"/>',
@@ -64,39 +63,46 @@ export function Markdown({ text }: { text: string }) {
   return <div className="md" dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
-function Diff({ d }: { d: FileDiff }) {
-  const patch = createTwoFilesPatch(`a/${d.file}`, `b/${d.file}`, d.before, d.after, "", "", { context: 3 });
-  return (
-    <div className="df">
-      <div className="fh">
-        <Icon n="file" />
-        <span className="mono">{d.file}</span>
-        {d.missing && <span className="warn">part of the content is unavailable</span>}
-      </div>
-      <BbDiff
-        patch={patch}
-        path={d.file}
-        overflow="wrap"
-        experimental_fullFileContents={{ old: { path: d.file, content: d.before }, new: { path: d.file, content: d.after } }}
-      />
-    </div>
-  );
+function startPrompt(e: Event, file: string, lines: Line[] | null): string {
+  const target = e.kind === "memory" ? `memory › ${e.memoryLabel ?? ""} › ${e.files[0] ?? ""}` : `${e.skill ?? ""} › ${file}`;
+  const who = e.actor === "curator" ? "the curator" : e.threadId ? `@thread:${e.threadId}` : "outside a thread";
+  const review = e.verdict ? `Reviewer: ${e.verdict}${e.rule ? ` · ${e.rule}` : ""}${e.outcome ? ` (${e.outcome})` : ""}. ${e.note ?? ""}` : "Reviewer: no verdict.";
+  const body = lines
+    ? lines.map((l) => `${l.kind}${l.text}`).join("\n")
+    : null;
+  return [
+    `Skillwatch write: ${e.what ?? target}`,
+    `Where: ${target}${e.path ? ` (${e.path})` : ""}`,
+    `Written by: ${who}`,
+    review,
+    "",
+    lines ? `${rangeLabel(lines)}:` : "The whole change, see the skillwatch feed entry.",
+    ...(body !== null ? ["```diff", body, "```"] : []),
+    "",
+    "",
+  ].join("\n");
 }
 
-function Diffs({ k }: { k: string }) {
+function Diffs({ e }: { e: Event }) {
   const api = useApi();
+  const go = useGo();
   const [diffs, setDiffs] = useState<FileDiff[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
-    api.call("change", { key: k }).then(setDiffs, (e: unknown) => setErr(String(e)));
-  }, [k]);
+    api.call("change", { key: e.key }).then(setDiffs, (x: unknown) => setErr(String(x)));
+  }, [e.key]);
   if (err) return <div className="loading">Could not load the diff: {err}</div>;
   if (!diffs) return <div className="loading">Loading the diff…</div>;
   if (!diffs.length) return <div className="loading">No content was recorded for this write.</div>;
+  const start = (file: string, lines: Line[] | null) => {
+    const d = diffs.find((x) => x.file === file);
+    const all = lines ?? (d ? wholeChange(d) : null);
+    go.compose(startPrompt(e, file, all));
+  };
   return (
     <div className="diffs">
       {diffs.map((d, i) => (
-        <Diff key={i} d={d} />
+        <DiffView key={i} d={d} onStart={start} />
       ))}
     </div>
   );
@@ -152,54 +158,6 @@ function What({ e }: { e: Event }) {
   if (e.status === "running") return <div className="what none">The reviewer is writing a summary…</div>;
   if (e.kind === "instructions") return <div className="what none">{e.files[0] ?? "Instruction file"} changed</div>;
   return <div className="what none">No summary yet — it appears after the review</div>;
-}
-
-type Label = NonNullable<Event["label"]>;
-
-function LabelBox({ e, label, onChange }: { e: Event; label: Label | null; onChange: (l: Label) => void }) {
-  const api = useApi();
-  const [comment, setComment] = useState(label?.comment ?? "");
-  const [msg, setMsg] = useState<{ t: string; err?: boolean } | null>(null);
-  const save = (l: Label) => {
-    setMsg({ t: "saving…" });
-    api.call("label", { key: e.key, verdict: l.verdict, comment: l.comment }).then(
-      () => {
-        onChange(l);
-        setMsg({ t: "saved" });
-      },
-      (err: unknown) => setMsg({ t: `not saved: ${err}`, err: true }),
-    );
-  };
-  const verdict = label?.verdict ?? null;
-  const pick = (v: "ok" | "bad") => save({ verdict: verdict === v ? null : v, comment: comment || null });
-  return (
-    <div className="lbx">
-      <div className="who">
-        <Icon n="user" />
-        Your rating{msg && <span className={`sv ${msg.err ? "err" : ""}`}>{msg.t}</span>}
-      </div>
-      <div className="lbrow">
-        <button className={`chip ${verdict === "ok" ? "ok" : ""}`} onClick={() => pick("ok")}>
-          <Icon n="check" />
-          Fine
-        </button>
-        <button className={`chip ${verdict === "bad" ? "bad" : ""}`} onClick={() => pick("bad")}>
-          <Icon n="x" />
-          Junk
-        </button>
-      </div>
-      <textarea
-        placeholder="Why — the reviewer prompt is built from this"
-        value={comment}
-        rows={2}
-        onChange={(ev) => {
-          setComment(ev.target.value);
-          setMsg(null);
-        }}
-        onBlur={() => comment !== (label?.comment ?? "") && save({ verdict, comment: comment || null })}
-      />
-    </div>
-  );
 }
 
 type Feedback = NonNullable<NonNullable<Event["calib"]>["feedback"]>;
@@ -261,11 +219,8 @@ function CalibBox({ e }: { e: Event }) {
   );
 }
 
-const ratable = (e: Event) => (e.kind === "skill" || e.kind === "memory") && e.key.startsWith("e:");
-
 export function ChangeCard({ e, showSkill = true, defaultOpen = false }: { e: Event; showSkill?: boolean; defaultOpen?: boolean }) {
   const [open, setOpen] = useState(defaultOpen);
-  const [label, setLabel] = useState<Label | null>(e.label ?? null);
   const ref = useRef<HTMLDetailsElement>(null);
   const where = e.where || e.files.join(", ");
   const target =
@@ -310,12 +265,6 @@ export function ChangeCard({ e, showSkill = true, defaultOpen = false }: { e: Ev
             {showSkill ? time(e.ts) : rel(e.ts)}
           </span>
           {(e.verdict === "reject" || e.outcome || e.kind === "note" || !showSkill) && <Verdict e={e} />}
-          {label?.verdict && (
-            <span className={`chip ${label.verdict === "ok" ? "ok" : "bad"}`} title={label.comment ?? undefined}>
-              <Icon n="user" />
-              {label.verdict === "ok" ? "fine" : "junk"}
-            </span>
-          )}
           {e.calib?.status === "done" && (
             <span className={`chip ${e.calib.verdict === "pass" ? "ok" : "bad"}`}>
               <Icon n="rev" />v{e.calib.version}: {e.calib.verdict === "pass" ? "passed" : "rejected"}
@@ -348,8 +297,7 @@ export function ChangeCard({ e, showSkill = true, defaultOpen = false }: { e: Ev
         </div>
       )}
       {open && e.calib && <CalibBox e={e} />}
-      {open && e.kind !== "note" && <Diffs k={e.key} />}
-      {open && ratable(e) && !e.calib && <LabelBox e={e} label={label} onChange={setLabel} />}
+      {open && e.kind !== "note" && <Diffs e={e} />}
     </details>
   );
 }

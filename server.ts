@@ -25,10 +25,6 @@ export const rpcContract = defineRpcContract({
   memory: { input: z.object({ key: z.string() }), output: out<Memory>() },
   rules: { input: z.null(), output: out<Rules>() },
   calibration: { input: z.object({ show: z.string() }), output: out<Calibration>() },
-  label: {
-    input: z.object({ key: z.string(), verdict: z.enum(["ok", "bad"]).nullable(), comment: z.string().max(4000).nullable() }),
-    output: z.object({ ok: z.literal(true) }),
-  },
   feedback: {
     input: z.object({ reviewId: z.number(), verdict: z.enum(["right", "wrong"]).nullable(), comment: z.string().max(4000).nullable() }),
     output: z.object({ ok: z.literal(true) }),
@@ -144,19 +140,6 @@ export default async function plugin(bb: BbPluginApi) {
     memory: ({ key }) => views.memory(key),
     rules: () => views.rules(),
     calibration: ({ show }) => views.calibration(show),
-    label: ({ key, verdict, comment }) => {
-      const eventId = Number(key.replace(/^e:/, ""));
-      if (verdict === null && !comment) db.prepare(`DELETE FROM labels WHERE event_id = ?`).run(eventId);
-      else
-        db.prepare(`INSERT OR REPLACE INTO labels (event_id, verdict, comment, ts) VALUES (?, ?, ?, ?)`).run(
-          eventId,
-          verdict ?? "",
-          comment ?? "",
-          Date.now(),
-        );
-      changed();
-      return { ok: true as const };
-    },
     feedback: ({ reviewId, verdict, comment }) => {
       if (verdict === null && !comment) db.prepare(`DELETE FROM review_feedback WHERE review_id = ?`).run(reviewId);
       else

@@ -9,7 +9,6 @@ import type {
   Event,
   Feed,
   FileDiff,
-  Label,
   Memory,
   Rules,
   Skill,
@@ -106,13 +105,6 @@ export class Views {
     return id === null ? undefined : (this.db.prepare(`SELECT * FROM reviews WHERE id = ?`).get(id) as ReviewRow | undefined);
   }
 
-  private labelOf(eventId: number): Label | null {
-    const row = this.db.prepare(`SELECT verdict, comment FROM labels WHERE event_id = ?`).get(eventId) as
-      | { verdict: "ok" | "bad"; comment: string }
-      | undefined;
-    return row ? { verdict: row.verdict, comment: row.comment || null } : null;
-  }
-
   private calibOf(review: ReviewRow): Calib {
     const fb = this.db.prepare(`SELECT verdict, comment FROM review_feedback WHERE review_id = ?`).get(review.id) as
       | { verdict: "right" | "wrong"; comment: string }
@@ -172,8 +164,8 @@ export class Views {
       what: fields.what ?? (event.kind === "note" ? event.title : null),
       ...stats,
       files: memory ? [event.title] : event.file ? [event.file] : [],
+      path: memory || event.kind === "note" ? null : event.target,
       body: event.kind === "note" ? event.after : null,
-      label: this.labelOf(event.id),
       calib: calib ? this.calibOf(calib) : null,
     };
   }
@@ -203,8 +195,8 @@ export class Views {
       add: input.split("\n").length,
       rem: 0,
       files: paths.map((p) => (skill ? path.relative(skill.dir, p) : p)),
+      path: paths[0] ?? null,
       body: null,
-      label: null,
       calib: null,
     };
   }
