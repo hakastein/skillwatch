@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -5,7 +6,7 @@ import { defineRpcContract, type BbPluginApi } from "@get-bb/plugin-sdk";
 import { z } from "zod";
 import { runCurator } from "./src/curator.ts";
 import { openDb } from "./src/db.ts";
-import type { Calibration, Feed, FileDiff, Memory, Rules, SkillDetail, Tree } from "./src/api-types.ts";
+import type { Calibration, Draft, Feed, FileDiff, Memory, Rules, SkillDetail, Tree } from "./src/api-types.ts";
 import { Views } from "./src/views.ts";
 import { install, installGuardScript, status as hookStatus } from "./src/hooks.ts";
 import { versionId } from "./src/reviewer.ts";
@@ -29,6 +30,23 @@ export const rpcContract = defineRpcContract({
     input: z.object({ reviewId: z.number(), verdict: z.enum(["right", "wrong"]).nullable(), comment: z.string().max(4000).nullable() }),
     output: z.object({ ok: z.literal(true) }),
   },
+  drafts: { input: z.null(), output: out<Draft[]>() },
+  startThread: { input: z.object({ prompt: z.string().min(1).max(500_000) }), output: z.object({ threadId: z.string() }) },
+  draftAdd: {
+    input: z.object({
+      key: z.string(),
+      title: z.string().max(1000),
+      header: z.string().max(20_000),
+      file: z.string().max(2000),
+      range: z.string().max(200),
+      anchor: z.string().max(200),
+      lines: z.string().max(100_000).nullable(),
+      comment: z.string().max(20_000),
+    }),
+    output: z.object({ ok: z.literal(true) }),
+  },
+  draftRemove: { input: z.object({ id: z.string() }), output: z.object({ ok: z.literal(true) }) },
+  draftClear: { input: z.null(), output: z.object({ ok: z.literal(true) }) },
   badge: { input: z.null(), output: z.object({ count: z.number() }) },
   seen: { input: z.null(), output: z.object({ ok: z.literal(true) }) },
 });
@@ -152,6 +170,33 @@ export default async function plugin(bb: BbPluginApi) {
       changed();
       return { ok: true as const };
     },
+    drafts: async () => (await bb.storage.kv.get<Draft[]>("drafts")) ?? [],
+    startThread: async ({ prompt }) => {
+      const thread = await bb.sdk.threads.spawn({
+        projectId: await projectId(),
+        environment: { type: "project-default" },
+        prompt,
+      });
+      return { threadId: thread.id };
+    },
+    draftAdd: async (draft) => {
+      const drafts = (await bb.storage.kv.get<Draft[]>("drafts")) ?? [];
+      drafts.push({ ...draft, id: randomUUID(), ts: Date.now() });
+      await bb.storage.kv.set("drafts", drafts);
+      bb.realtime.publish("drafts", {});
+      return { ok: true as const };
+    },
+    draftRemove: async ({ id }) => {
+      const drafts = (await bb.storage.kv.get<Draft[]>("drafts")) ?? [];
+      await bb.storage.kv.set("drafts", drafts.filter((d) => d.id !== id));
+      bb.realtime.publish("drafts", {});
+      return { ok: true as const };
+    },
+    draftClear: async () => {
+      await bb.storage.kv.set("drafts", []);
+      bb.realtime.publish("drafts", {});
+      return { ok: true as const };
+    },
     badge: async () => {
       const seen = (await bb.storage.kv.get<number>("lastSeenTs")) ?? 0;
       const events = db
@@ -195,7 +240,8 @@ export default async function plugin(bb: BbPluginApi) {
     });
   loop("memory-poll", 15_000, () => sw.pollMemory());
   loop("skill-poll", 60_000, () => sw.pollSkills());
-  loop("retro-review", 30_000, () => sw.retroOne());
+  sw.requeueInterrupted();
+  loop("retro-review", 30_000, (signal) => sw.retroOne(signal));
 
   let curatorRunning = false;
   const curate = async (backlog?: string[]) => {

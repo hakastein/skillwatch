@@ -9,8 +9,9 @@ one-off details, incident stories, lessons filed in the wrong home, duplicates a
 - **A feed**: the Skillwatch page in bb's sidebar lists every memory and skill write across all projects and providers:
   what changed, where, which thread wrote it, with a diff and the reviewer's note. The sidebar badge counts new events
   since your last visit.
-- **Start thread**: select lines in a diff (click a line number, Shift-click to extend) or take the whole change, and
-  open a new thread with the write, the reviewer's verdict and the selected lines already in the composer.
+- **Review like a merge request**: drag over line numbers in a diff (or Shift-click) or comment on the whole change,
+  then start a thread on that comment right away or add it to a review and start one thread on all of them. The thread
+  gets each write, the reviewer's verdict, the quoted lines and your comments.
 - **A reviewer**: every write goes to a one-shot hidden bb thread that only reads and answers `pass` or `reject` by the
   rules in [`rules.md`](rules.md). A rejection reaches the writing agent as the tool error, with a quote, the rule and
   a minimal alternative.

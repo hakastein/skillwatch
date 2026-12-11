@@ -2,7 +2,8 @@ import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "re
 import { marked } from "marked";
 import DOMPurify from "dompurify";
 import { type Event, type FileDiff, useApi, useGo } from "./data";
-import { DiffView, type Line, rangeLabel, wholeChange } from "./diff-view";
+import { DiffView, type Selection, type SubmitMode } from "./diff-view";
+import { eventHeader, reviewPrompt, singlePrompt, useReview } from "./review";
 
 const ICONS: Record<string, string> = {
   search: '<circle cx="7" cy="7" r="4.5"/><path d="m13.5 13.5-3.2-3.2"/>',
@@ -63,29 +64,10 @@ export function Markdown({ text }: { text: string }) {
   return <div className="md" dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
-function startPrompt(e: Event, file: string, lines: Line[] | null): string {
-  const target = e.kind === "memory" ? `memory › ${e.memoryLabel ?? ""} › ${e.files[0] ?? ""}` : `${e.skill ?? ""} › ${file}`;
-  const who = e.actor === "curator" ? "the curator" : e.threadId ? `@thread:${e.threadId}` : "outside a thread";
-  const review = e.verdict ? `Reviewer: ${e.verdict}${e.rule ? ` · ${e.rule}` : ""}${e.outcome ? ` (${e.outcome})` : ""}. ${e.note ?? ""}` : "Reviewer: no verdict.";
-  const body = lines
-    ? lines.map((l) => `${l.kind}${l.text}`).join("\n")
-    : null;
-  return [
-    `Skillwatch write: ${e.what ?? target}`,
-    `Where: ${target}${e.path ? ` (${e.path})` : ""}`,
-    `Written by: ${who}`,
-    review,
-    "",
-    lines ? `${rangeLabel(lines)}:` : "The whole change, see the skillwatch feed entry.",
-    ...(body !== null ? ["```diff", body, "```"] : []),
-    "",
-    "",
-  ].join("\n");
-}
-
 function Diffs({ e }: { e: Event }) {
   const api = useApi();
   const go = useGo();
+  const review = useReview();
   const [diffs, setDiffs] = useState<FileDiff[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
@@ -94,16 +76,54 @@ function Diffs({ e }: { e: Event }) {
   if (err) return <div className="loading">Could not load the diff: {err}</div>;
   if (!diffs) return <div className="loading">Loading the diff…</div>;
   if (!diffs.length) return <div className="loading">No content was recorded for this write.</div>;
-  const start = (file: string, lines: Line[] | null) => {
-    const d = diffs.find((x) => x.file === file);
-    const all = lines ?? (d ? wholeChange(d) : null);
-    go.compose(startPrompt(e, file, all));
+  const submit = (mode: SubmitMode, sel: Selection, comment: string) => {
+    const draft = { key: e.key, title: e.what ?? e.files.join(", "), header: eventHeader(e), ...sel, comment };
+    if (mode === "now") void api.call("startThread", { prompt: singlePrompt(draft) }).then(({ threadId }) => go.thread(threadId));
+    else void review.add(draft);
   };
   return (
     <div className="diffs">
       {diffs.map((d, i) => (
-        <DiffView key={i} d={d} onStart={start} />
+        <DiffView
+          key={i}
+          d={d}
+          drafts={review.drafts.filter((x) => x.key === e.key && x.file === d.file)}
+          onSubmit={submit}
+          onRemove={(id) => void review.remove(id)}
+        />
       ))}
+    </div>
+  );
+}
+
+export function ReviewBar() {
+  const api = useApi();
+  const review = useReview();
+  const go = useGo();
+  const n = review.drafts.length;
+  if (n === 0) return null;
+  const writes = new Set(review.drafts.map((d) => d.key)).size;
+  return (
+    <div className="rbar">
+      <div className="rbar-in">
+        <span className="rbar-t">
+          Review · {n} {plural(n, "comment", "comments")} on {writes} {plural(writes, "write", "writes")}
+        </span>
+        <button className="linkbtn" onClick={() => void review.clear()}>
+          Discard
+        </button>
+        <button
+          className="btn primary"
+          onClick={() => {
+            void api.call("startThread", { prompt: reviewPrompt(review.drafts) }).then(({ threadId }) => {
+              void review.clear();
+              go.thread(threadId);
+            });
+          }}
+        >
+          Start thread
+        </button>
+      </div>
     </div>
   );
 }

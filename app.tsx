@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import { definePluginApp, useRealtime, useRpc } from "@get-bb/plugin-sdk/app";
 import type { rpcContract } from "./server";
+import { ReviewBar } from "./ui/components";
 import { PANEL, parseRoute } from "./ui/data";
+import { ReviewProvider } from "./ui/review";
 import { CalibrationPage, FeedPage, MemoryPage, RulesPage, Sidebar, SkillPage } from "./ui/pages";
 import "./ui/styles.css";
 
@@ -19,7 +21,14 @@ function Page({ subPath }: { subPath?: string }) {
     ) : (
       <FeedPage />
     );
-  return <main className="sw main">{page}</main>;
+  return (
+    <ReviewProvider>
+      <main className="sw main">
+        {page}
+        <ReviewBar />
+      </main>
+    </ReviewProvider>
+  );
 }
 
 function SidePanel({ subPath }: { subPath?: string }) {

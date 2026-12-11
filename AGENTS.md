@@ -4,7 +4,7 @@
   `hook/guard.mjs` is the PreToolUse hook the providers run.
 - The page keeps the UX of the original skillwatch window (feed of inline change cards, day timeline, skill sidebar);
   change it only when the owner asks.
-- The page writes nothing except the user's calibration ratings; Start thread only opens bb's composer. Memory, skills and `rules.md` change through agents and the curator.
+- The page writes only calibration ratings, pending review comments and the threads started from them. Memory, skills and `rules.md` change through agents and the curator.
 - Publisher skills (`~/.agents/skills`) are never edited; they are updated with their installer when the user asks.
 - `hook/guard.mjs` has no dependencies and lets the tool call through on any failure; the feed then reviews the write
   after the fact.

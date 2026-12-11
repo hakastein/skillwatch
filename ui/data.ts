@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useBbNavigate, useRealtime, useRpc } from "@get-bb/plugin-sdk/app";
 import type { rpcContract } from "../server";
 
-export type { Calibration, Event, Feed, FileDiff, Memory, Rules, Skill, SkillDetail, Tree, Version } from "../src/api-types";
+export type { Calibration, Draft, Event, Feed, FileDiff, Memory, NewDraft, Rules, Skill, SkillDetail, Tree, Version } from "../src/api-types";
 
 export const PANEL = "skillwatch";
 
@@ -39,7 +39,6 @@ export function useGo() {
     href: (subPath: string) => `/plugins/${PANEL}/${PANEL}/${subPath}`,
     to: (subPath: string) => nav.toPluginPanel(PANEL, { subPath }),
     thread: (id: string) => nav.toThread(id),
-    compose: (prompt: string) => nav.toCompose({ initialPrompt: prompt, focusPrompt: true }),
   };
 }
 

@@ -84,3 +84,17 @@ export type Version = {
   wrong: number;
 };
 export type Calibration = { events: Event[]; todo: number; versions: Version[] };
+
+export type Draft = {
+  id: string;
+  key: string;
+  title: string;
+  header: string;
+  file: string;
+  range: string;
+  anchor: string;
+  lines: string | null;
+  comment: string;
+  ts: number;
+};
+export type NewDraft = Omit<Draft, "id" | "ts">;

@@ -141,6 +141,7 @@ export class Skillwatch {
     retro: boolean,
     write: string,
     threadId: string | null,
+    signal?: AbortSignal,
   ) {
     const [session, catalog] = await Promise.all([this.session(threadId), this.catalog(threadId)]);
     const prompt = buildPrompt({ config, retro, write, session, catalog });
@@ -155,6 +156,7 @@ export class Skillwatch {
         model: config.model,
         reasoningLevel: config.reasoningLevel,
         timeoutSec: config.timeoutSec,
+        signal,
       }),
     );
     const verdict = parseVerdict(result.output);
@@ -411,7 +413,12 @@ export class Skillwatch {
     this.db.prepare(`UPDATE events SET review_id = ?, status = ? WHERE id = ?`).run(review.id, status, eventId);
   }
 
-  async retroOne(): Promise<boolean> {
+  requeueInterrupted(): void {
+    this.db.prepare(`UPDATE events SET status = 'unreviewed' WHERE status = 'reviewing'`).run();
+    this.db.prepare(`UPDATE reviews SET status = 'error', error = 'interrupted' WHERE status = 'running'`).run();
+  }
+
+  async retroOne(signal?: AbortSignal): Promise<boolean> {
     const event = this.db
       .prepare(
         `SELECT * FROM events WHERE status = 'unreviewed' AND ts < ? ORDER BY id LIMIT 1`,
@@ -435,7 +442,7 @@ export class Skillwatch {
     const reviewId = Number(review.lastInsertRowid);
     this.db.prepare(`UPDATE events SET review_id = ? WHERE id = ?`).run(reviewId, event.id);
     try {
-      const verdict = await this.judge(reviewId, config, true, await this.describeEvent(event), event.thread_id);
+      const verdict = await this.judge(reviewId, config, true, await this.describeEvent(event), event.thread_id, signal);
       if (verdict.verdict === "pass") {
         this.setStatus(event.id, "reviewed", null);
         return true;
@@ -449,6 +456,11 @@ export class Skillwatch {
           `[skillwatch] Your write to ${event.kind === "memory" ? `memory ${event.title}` : `${event.title} › ${event.file}`} was reverted: ${done}.\n${verdict.agent_note || verdict.note}\nRule: ${verdict.rule}. Do not repeat it unchanged.`,
         ).catch((error) => this.bb.log.warn(`thread tell failed: ${error}`));
     } catch (error) {
+      if (signal?.aborted) {
+        this.db.prepare(`DELETE FROM reviews WHERE id = ?`).run(reviewId);
+        this.db.prepare(`UPDATE events SET status = 'unreviewed', review_id = NULL WHERE id = ?`).run(event.id);
+        return false;
+      }
       this.finishError(reviewId, error);
       this.setStatus(event.id, "review-failed", error instanceof Error ? error.message : String(error));
     }
