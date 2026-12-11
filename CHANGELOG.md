@@ -1,9 +1,17 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
 
-- `rules` in `reviewer.yaml` points the reviewer at your own rules file.
-- `language` now sets only what the user reads; a rejected agent always gets the note in English.
+skillwatch is a bb plugin now; Hermes support is gone.
+
+- Feed page in bb's sidebar: every bb memory and skill write across projects and providers, with diffs, reviewer notes,
+  thread links, skill and memory history, and a badge for new events.
+- Reviewer runs as a hidden one-shot bb thread; PreToolUse hooks for Claude Code, Codex and Antigravity send it every
+  memory and skill write, and `bb skillwatch hooks install` sets them up.
+- Writes that bypassed the hook are reviewed after the fact; rejected ones are rolled back and the writing thread is
+  told why.
+- Daily curator thread fixes memory and skills on its own and notes lessons that belong in repositories.
+- `rules.md` rewritten for bb memory, skills, shared company skills and repositories.
 
 ## 0.1.0
 
