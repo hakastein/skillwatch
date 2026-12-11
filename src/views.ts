@@ -97,8 +97,9 @@ export class Views {
       return { kind: "shared", group: plugin ?? path.basename(path.dirname(skill.dir)) };
     }
     if (skill.dir.startsWith(path.join(home, ".bb", "skills") + "/")) return { kind: "local", group: "bb" };
-    const owner = skill.dir.match(/^(.*)\/skills\/[^/]+$/)?.[1];
-    return { kind: "project", group: owner ? path.basename(owner) : path.basename(path.dirname(skill.dir)) };
+    let owner = skill.dir.match(/^(.*)\/skills\/[^/]+$/)?.[1] ?? path.dirname(skill.dir);
+    while (path.basename(owner).startsWith(".")) owner = path.dirname(owner);
+    return { kind: "project", group: path.basename(owner) };
   }
 
   private reviewOf(id: number | null): ReviewRow | undefined {

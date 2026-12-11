@@ -34,7 +34,7 @@ function Timeline({ events, showSkill }: { events: Event[]; showSkill: boolean }
                 {nb > 0 && (
                   <>
                     {" "}
-                    · <b style={{ color: "var(--bad)" }}>{nb} rejected</b>
+                    · <b style={{ color: "var(--sw-bad)" }}>{nb} rejected</b>
                   </>
                 )}
               </span>
@@ -72,19 +72,19 @@ export function FeedPage() {
           <div className="k">writes in total</div>
         </div>
         <div className="st">
-          <div className="v" style={{ color: "var(--ok)" }}>
+          <div className="v" style={{ color: "var(--sw-ok)" }}>
             {s.pass}
           </div>
           <div className="k">passed by the reviewer</div>
         </div>
         <div className="st">
-          <div className="v" style={{ color: "var(--bad)" }}>
+          <div className="v" style={{ color: "var(--sw-bad)" }}>
             {s.reject}
           </div>
           <div className="k">rejected</div>
         </div>
         <div className="st">
-          <div className="v" style={{ color: "var(--text3)" }}>
+          <div className="v" style={{ color: "var(--sw-text3)" }}>
             {s.unreviewed}
           </div>
           <div className="k">unreviewed</div>
@@ -243,13 +243,13 @@ export function RulesPage() {
           <div className="k">reviewed</div>
         </div>
         <div className="st">
-          <div className="v" style={{ color: "var(--ok)" }}>
+          <div className="v" style={{ color: "var(--sw-ok)" }}>
             {data.stats.pass}
           </div>
           <div className="k">passed</div>
         </div>
         <div className="st">
-          <div className="v" style={{ color: "var(--bad)" }}>
+          <div className="v" style={{ color: "var(--sw-bad)" }}>
             {data.stats.reject}
           </div>
           <div className="k">rejected</div>
